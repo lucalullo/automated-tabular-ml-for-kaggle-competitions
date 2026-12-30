@@ -4,15 +4,13 @@ An applied machine learning workflow comparing three complementary open-source t
 
 ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white) ![Jupyter](https://img.shields.io/badge/Jupyter-Notebook-F37626?logo=jupyter&logoColor=white) [![Kaggle](https://img.shields.io/badge/Kaggle-Notebook-20BEFF?logo=kaggle&logoColor=white)](https://www.kaggle.com/code/lucalullo/automated-tabular-ml-for-kaggle-competitions)
 
-[Original notebook](automated-tabular-ml-for-kaggle-competitions.ipynb) · [Revised notebook](automated-tabular-ml-for-kaggle-competitions-revised.ipynb) · [Kaggle](https://www.kaggle.com/code/lucalullo/automated-tabular-ml-for-kaggle-competitions) · [Technical report](project-report.pdf)
+[Original notebook](automated-tabular-ml-for-kaggle-competitions.ipynb) · [Kaggle](https://www.kaggle.com/code/lucalullo/automated-tabular-ml-for-kaggle-competitions) · [Technical report](project-report.pdf)
 
 [![Original project workflow and saved results](project-infographic.png)](project-infographic.png)
 
 ## Overview
 
-The archived experiment uses Kaggle Playground Series S6E12 (699,689 training rows and 299,867 test rows). It compares the libraries within a tabular classification workflow. The original notebook, infographic and report are preserved byte for byte, including the saved execution of 4 December 2026.
-
-A separate revised notebook improves data and submission handling for other competition formats. It contains **no benchmark outputs** and has not been rerun on S6E12.
+The notebook compares three models for predicting customer attrition in Kaggle Playground Series S6E12. The saved run from 4 December 2026 uses 699,689 training rows and 299,867 test rows. It compares original and engineered features, tunes NeuroTabular and CodAdapt with Optuna, and evaluates weighted ensembles using out-of-fold (OOF) predictions.
 
 ## Architecture
 
@@ -28,7 +26,7 @@ Competition train/test → inspect + prepare features
 
 ## Observed results
 
-These values describe only the original saved S6E12 run, using five-fold stratified ROC AUC with random state 42.
+The saved S6E12 run used five stratified folds with random state 42. The table reports ROC AUC on pooled out-of-fold predictions.
 
 | Item | Original saved result |
 | --- | --- |
@@ -38,37 +36,26 @@ These values describe only the original saved S6E12 run, using five-fold stratif
 | Difference vs. best single | +0.000553 |
 | Submission shape | 299,867 rows, 2 columns (`id`, `attrition`) |
 
-Feature selection, tuning and ensemble weights reuse development predictions. These figures are not independent test or leaderboard scores, and must not be attributed to the revised workflow.
-
-## Revised workflow
-
-The original ran successfully for its specific S6E12 dataset. Synthetic checks exposed limitations in other scenarios, so the revised notebook addresses them separately:
-
-- Select train, test and optional sample files from a single explicit or uniquely discoverable dataset directory. Reject ambiguous discovery, malformed headers, incompatible schemas and duplicate identifiers.
-- Build folds after removing missing targets; reduce fold counts to match the available rows per class and reject insufficient data. Preserve each class in tuning subsets and seed the Optuna sampler.
-- Fit constant-column removal and numerical interactions within each training fold before transforming validation data. Check that each row receives exactly one OOF prediction.
-- Validate task/metric compatibility, prediction shapes, finite values and estimator class order. Models must expose `classes_` for classification.
-- Align sample submissions to test identifiers, including composite identifiers. Decode class labels for accuracy-style submissions, handle multiclass probability columns by class mapping, and reject ambiguous or invalid formats. ID-less template alignment requires explicit opt-in.
-
-### Verification
-
-The included **22 synthetic regression tests** passed locally using Python 3.12, NumPy 2.3.5, pandas 2.2.3 and scikit-learn 1.8.0. Tests execute the actual helper functions from the revised notebook and use small reference estimators for classification and regression OOF checks. They do not train NeuroTabular, CodAdapt or MorphTree, run Optuna or reproduce the competition score.
-
-```bash
-python -m pip install numpy pandas scikit-learn
-python -m unittest discover -s tests -v
-```
+The ensemble improved OOF ROC AUC by 0.000553 over tuned NeuroTabular on the development data. The notebook records the submission shape and a preview. It reports no leaderboard score.
 
 ## Getting started
 
-For the historical execution, open the [original notebook](automated-tabular-ml-for-kaggle-competitions.ipynb) or its [Kaggle version](https://www.kaggle.com/code/lucalullo/automated-tabular-ml-for-kaggle-competitions).
+Open the [original notebook](automated-tabular-ml-for-kaggle-competitions.ipynb) to inspect the saved outputs. To repeat the experiment, open a working copy on [Kaggle](https://www.kaggle.com/code/lucalullo/automated-tabular-ml-for-kaggle-competitions) and attach the [S6E12 competition data](https://www.kaggle.com/competitions/playground-series-s6e12). The competition data are distributed separately.
 
-For a new experiment, open the [revised notebook](automated-tabular-ml-for-kaggle-competitions-revised.ipynb) in Kaggle or Jupyter. Attach the [S6E12 competition data](https://www.kaggle.com/competitions/playground-series-s6e12), or another appropriate competition dataset. No competition data is included in this repository.
+- Check that `train.csv`, `test.csv` and `sample_submission.csv` all resolve to S6E12 under `/kaggle/input`. For local use, change `INPUT_DIR` in the working copy.
+- Keep `TARGET = "attrition"`, `TASK = "auto"` and `METRIC = "auto"` for the saved binary classification setup. The notebook uses five evaluation folds and 30 Optuna trials per tuned model.
+- The recorded environment used Python 3.13.16, NeuroTabular 2.1.0, CodAdapt 2.2.0, MorphTree 2.2.0 and Optuna 5.0.0. The installation cell upgrades the three model packages. Check their versions and ensure NumPy, pandas, scikit-learn and Optuna are available.
+- Run the cells in order. Verify the identifiers, row order and prediction column in `submission.csv` against the competition template before submitting it manually.
 
-- Set `DATASET_DIR`, `TARGET` and `ID_COLUMNS` in the configuration cell. The default configuration targets S6E12. Set `DATASET_DIR = None` only for unambiguous single-directory discovery.
-- Override `TASK` and `METRIC` where automatic detection would be ambiguous, especially integer-valued regression targets. Configure `SUBMISSION_MODE` according to competition rules. For multiclass probability columns, use class-named columns or supply `PROBABILITY_COLUMNS` in label-encoder order.
-- The revised installation cell requests the recorded model versions NeuroTabular 2.1.0, CodAdapt 2.2.0, MorphTree 2.2.0 and Optuna 5.0.0. The historical environment reported Python 3.13.16. Transitive dependencies are not locked; verify compatible versions before training. Local use requires adapting the Kaggle paths.
-- Run all cells in a fresh kernel. Inspect the resulting `submission.csv` against the competition schema before submitting it. The notebook never submits to Kaggle automatically.
+### Verification
+
+From the repository root, run the integrity and consistency checks on the archived notebook and saved outputs.
+
+```bash
+python -m unittest discover -s tests
+```
+
+These checks read the notebook without executing its cells or retraining the models.
 
 ## Repository structure
 
@@ -76,7 +63,6 @@ For a new experiment, open the [revised notebook](automated-tabular-ml-for-kaggl
 automated-tabular-ml-for-kaggle-competitions/
 ├── README.md
 ├── automated-tabular-ml-for-kaggle-competitions.ipynb
-├── automated-tabular-ml-for-kaggle-competitions-revised.ipynb
 ├── project-report.pdf
 ├── project-infographic.png
 ├── tests/
@@ -85,14 +71,16 @@ automated-tabular-ml-for-kaggle-competitions/
 └── LICENSE
 ```
 
-The [report](project-report.pdf) and [infographic](project-infographic.png) document the original experiment, not the unexecuted revision. The original notebook remains available with its saved outputs.
+## Documentation
+
+The [technical report](project-report.pdf) and [infographic](project-infographic.png) describe the saved S6E12 run.
 
 ## Limitations
 
-- The revised notebook has not been run with the three target libraries and Optuna on S6E12. A new complete Kaggle run is needed to verify their runtime integration and obtain any new metrics.
-- Feature/model selection, tuned configurations and ensemble weights reuse development predictions, so even revised OOF estimates are not independent assessments of the entire search. An untouched holdout or nested validation is required for such claims.
-- The workflow assumes row-level observations appropriate for random or stratified folds. Temporal or grouped problems require a different splitting strategy. It cannot infer competition-specific semantics or guarantees from CSV files alone.
-- The original result establishes neither a leaderboard position nor general superiority of the three-library ensemble.
+- File discovery takes the first match for each filename. Attaching multiple datasets can mix files from different competitions.
+- Feature screening and interaction selection precede cross-validation. Model selection and ensemble weighting reuse development predictions. An independent holdout or nested evaluation would be needed to estimate performance after selection.
+- Tuning uses three folds and an unseeded Optuna sampler. Small classes may have too few examples for these folds, and repeat runs can select different configurations.
+- Predictions are assigned to template rows by position. A reordered template can pair predictions with the wrong identifiers. For multiclass tasks, check the probability column order against the encoded classes. Without a template, the single target column cannot hold a multiclass probability matrix.
 
 ## Related projects
 
